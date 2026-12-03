@@ -614,11 +614,19 @@
       updateUndoRedoButtons();
     }
 
+    function restoreState(data) {
+      chrData = data;
+      maxTiles = chrData.length / 16;
+      selectedTile = Math.min(selectedTile, maxTiles - 1);
+      updateTileCountUI();
+      updateCHRGridCanvas();
+      redrawAll();
+    }
+
     function undo() {
       if (undoStack.length > 0) {
         redoStack.push(new Uint8Array(chrData));
-        chrData = undoStack.pop();
-        redrawAll();
+        restoreState(undoStack.pop());
         updateUndoRedoButtons();
         statusLeft.textContent = '元に戻しました';
       }
@@ -627,8 +635,7 @@
     function redo() {
       if (redoStack.length > 0) {
         undoStack.push(new Uint8Array(chrData));
-        chrData = redoStack.pop();
-        redrawAll();
+        restoreState(redoStack.pop());
         updateUndoRedoButtons();
         statusLeft.textContent = 'やり直しました';
       }
@@ -882,15 +889,25 @@
       if (maxTiles > MaxTilesBoundary) maxTiles = MaxTilesBoundary;
     }
 
+    function replaceCHRData(data, offset, size) {
+      chrData = new Uint8Array(size);
+      chrData.set(data.subarray(offset, offset + size));
+      maxTiles = size / 16;
+      selectedTile = Math.min(selectedTile, maxTiles - 1);
+    }
+
     function loadCHRFile(data) {
+      if (data.length === 0) {
+        loadStatus.textContent = 'エラー: CHR ファイルが空です';
+        return false;
+      }
+
       // ファイルサイズから必要なタイル数を計算
       let requiredSize = Math.min(data.length, MaxTilesBoundary * 16);
       // 4KB単位（256タイル）に切り上げ
       requiredSize = Math.ceil(requiredSize / 4096) * 4096;
       
-      expandCHRData(requiredSize);
-      chrData.fill(0);
-      chrData.set(data.slice(0, requiredSize));
+      replaceCHRData(data, 0, requiredSize);
       
       const tileCount = requiredSize / 16;
       loadStatus.textContent = `CHR 読み込み完了 (${requiredSize} bytes = ${tileCount} タイル)`;
@@ -923,9 +940,7 @@
 
       // CHRサイズからタイル数を計算し、必要に応じて拡張
       const requiredSize = Math.min(chrSize, MaxTilesBoundary * 16);
-      expandCHRData(requiredSize);
-      chrData.fill(0);
-      chrData.set(data.slice(headerSize + prgSize, headerSize + prgSize + requiredSize));
+      replaceCHRData(data, headerSize + prgSize, requiredSize);
       
       const tileCount = requiredSize / 16;
       loadStatus.textContent = `NES 読み込み完了 (PRG: ${prgSize}, CHR: ${tileCount} タイル)`;
